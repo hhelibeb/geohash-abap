@@ -270,15 +270,14 @@ CLASS ZCL_GEOHASH IMPLEMENTATION.
 
     types: numc5 type n length 5.
 
-    data(length) = strlen( geohash ).
+    clear: longitude,
+           latitude.
 
-    if length <= 0.
+    if validate( geohash ) = abap_false.
       return.
     endif.
 
-    if length > c_max_hash_length.
-      length = c_max_hash_length.
-    endif.
+    data(length) = strlen( geohash ).
 
     data(geo_hash_internal) = to_lower( geohash ).
 
@@ -380,7 +379,7 @@ CLASS ZCL_GEOHASH IMPLEMENTATION.
 
     while dec > 0.
       temp = dec mod 2.
-      dec  = dec / 2 - temp.
+      dec  = dec div 2.
       r_bin = r_bin && conv char1( temp ).
     endwhile.
 
@@ -392,6 +391,13 @@ CLASS ZCL_GEOHASH IMPLEMENTATION.
   method encode.
 
     if length < 1.
+      return.
+    endif.
+
+    if longitude < c_longitude_min
+       or longitude > c_longitude_max
+       or latitude < c_latitude_min
+       or latitude > c_latitude_max.
       return.
     endif.
 
@@ -461,7 +467,7 @@ CLASS ZCL_GEOHASH IMPLEMENTATION.
 
     data(mid) = conv ty_tude( ( i_left + i_right ) / 2 ).
 
-    if i_tude <= mid.
+    if i_tude < mid.
       e_bin   = c_zero.
       e_left  = i_left.
       e_right = mid.
@@ -571,7 +577,7 @@ CLASS ZCL_GEOHASH IMPLEMENTATION.
 
   method neighbors.
 
-    if geohash is initial.
+    if validate( geohash ) = abap_false.
       return.
     endif.
 
@@ -637,7 +643,7 @@ CLASS ZCL_GEOHASH IMPLEMENTATION.
 
       neighbors = value #( base neighbors ( hash = neighbor ) ).
 
-      clear: suffix.
+      clear: suffix, result.
 
     endloop.
 

@@ -31,6 +31,9 @@ duration short risk level harmless.
     methods: decode_test for testing.
     methods: validate_test for testing.
     methods: neighbors_test for testing.
+    methods: encode_boundary_test for testing.
+    methods: decode_invalid_test for testing.
+    methods: neighbors_edge_test for testing.
 
 
 endclass.
@@ -81,11 +84,12 @@ class ltc_geohash implementation.
     decode_test_data = value #(
      ( hash = 'sb54v4xk18jg' latitude = '0.49781858'   longitude = '38.19850517'  )
      ( hash = '7zzzzzzz'     latitude = '-0.00008583'  longitude = '-0.00017166'  )
+     ( hash = '7ZZZZZZZ'     latitude = '-0.00008583'  longitude = '-0.00017166'  )
      ( hash = 'jfztj3cper'   latitude = '-73.64140302' longitude = '89.52910602'  )
      ( hash = '9xzwj4trc'    latitude = '44.66352224'  longitude = '-101.72612429'  )
     ).
 
-    loop at decode_test_data assigning field-symbol(<test_data>)..
+    loop at decode_test_data assigning field-symbol(<test_data>).
       zcl_geohash=>decode(
          exporting
            geohash = <test_data>-hash
@@ -218,6 +222,137 @@ class ltc_geohash implementation.
       ENDDO.
 
     ENDLOOP.
+
+  endmethod.
+
+  method neighbors_edge_test.
+
+    data(expected) = value zcl_geohash=>ty_hash_t(
+      ( hash = '2p' )
+      ( hash = '2r' )
+      ( hash = '81' )
+      ( hash = '82' )
+      ( hash = '83' )
+      ( hash = 'rz' )
+      ( hash = 'xb' )
+      ( hash = 'xc' )
+    ).
+
+    data(actual) = zcl_geohash=>neighbors( '80' ).
+
+    sort: actual   by hash,
+          expected by hash.
+
+    cl_aunit_assert=>assert_equals(
+      act = lines( actual )
+      exp = 8
+      msg = 'neighbor count of 80'
+    ).
+
+    do lines( expected ) times.
+
+      cl_aunit_assert=>assert_equals(
+        act = value #( actual[ sy-index ]-hash optional )
+        exp = value #( expected[ sy-index ]-hash optional )
+        msg = 'neighbor of 80 at index' && sy-index
+      ).
+
+    enddo.
+
+    cl_aunit_assert=>assert_equals(
+      act = lines( zcl_geohash=>neighbors( 'aaaa' ) )
+      exp = 0
+      msg = 'neighbors of invalid geohash'
+    ).
+
+  endmethod.
+
+  method encode_boundary_test.
+
+    data: latitude_out_of_range  type zcl_geohash=>ty_tude,
+          longitude_out_of_range type zcl_geohash=>ty_tude.
+
+    latitude_out_of_range  = '90.000001'.
+    longitude_out_of_range = '180.000001'.
+
+    cl_aunit_assert=>assert_equals(
+      act = zcl_geohash=>encode( longitude = 0 latitude = 0 )
+      exp = 's0000000'
+      msg = 'origin'
+    ).
+
+    cl_aunit_assert=>assert_equals(
+      act = zcl_geohash=>encode( longitude = 0 latitude = 0 length = 12 )
+      exp = 's00000000000'
+      msg = 'origin, length 12'
+    ).
+
+    cl_aunit_assert=>assert_equals(
+      act = zcl_geohash=>encode( longitude = 180 latitude = 90 )
+      exp = 'zzzzzzzz'
+      msg = 'east north corner'
+    ).
+
+    cl_aunit_assert=>assert_equals(
+      act = zcl_geohash=>encode( longitude = -180 latitude = -90 )
+      exp = '00000000'
+      msg = 'west south corner'
+    ).
+
+    cl_aunit_assert=>assert_equals(
+      act = zcl_geohash=>encode( longitude = longitude_out_of_range latitude = 0 )
+      exp = ''
+      msg = 'longitude out of range'
+    ).
+
+    cl_aunit_assert=>assert_equals(
+      act = zcl_geohash=>encode( longitude = 0 latitude = latitude_out_of_range )
+      exp = ''
+      msg = 'latitude out of range'
+    ).
+
+  endmethod.
+
+  method decode_invalid_test.
+
+    data: latitude  type zcl_geohash=>ty_tude,
+          longitude type zcl_geohash=>ty_tude,
+          zero      type zcl_geohash=>ty_tude.
+
+    data(invalid_hashes) = value string_table(
+      ( `aaaa` )
+      ( `ics123` )
+      ( `dj53wuppzfrxzz` )
+      ( `#` )
+      ( `` )
+    ).
+
+    loop at invalid_hashes assigning field-symbol(<hash>).
+
+      latitude  = '12.345'.
+      longitude = '56.789'.
+
+      zcl_geohash=>decode(
+        exporting
+          geohash   = <hash>
+        importing
+          latitude  = latitude
+          longitude = longitude
+      ).
+
+      cl_aunit_assert=>assert_equals(
+        act = latitude
+        exp = zero
+        msg = 'latitude of invalid geohash' && <hash>
+      ).
+
+      cl_aunit_assert=>assert_equals(
+        act = longitude
+        exp = zero
+        msg = 'longitude of invalid geohash' && <hash>
+      ).
+
+    endloop.
 
   endmethod.
 
