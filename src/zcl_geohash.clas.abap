@@ -185,19 +185,20 @@ CLASS ZCL_GEOHASH IMPLEMENTATION.
 
   method calc_index.
 
-    if abs( offset ) >= max_index.
+    if max_index <= 0
+       or index < 1
+       or index > max_index
+       or abs( offset ) >= max_index.
       return.
     endif.
 
     result-index = index + offset.
 
-    if result-index > max_index .
-      result-index         = offset.
+    if result-index > max_index.
+      result-index         = result-index - max_index.
       result-out_of_bounds = abap_true.
       result-direction     = 1.
-    endif.
-
-    if result-index <= 0.
+    elseif result-index <= 0.
       result-index         = max_index + result-index.
       result-out_of_bounds = abap_true.
       result-direction     = -1.
@@ -283,6 +284,10 @@ CLASS ZCL_GEOHASH IMPLEMENTATION.
 
     data(hash_index) = 0.
 
+    data: mix_bin       type string,
+          longitude_bin type string,
+          latitude_bin  type string.
+
     do length times.
 
       data(base32) = geo_hash_internal+hash_index(1).
@@ -290,10 +295,6 @@ CLASS ZCL_GEOHASH IMPLEMENTATION.
       data(decimals) = value #( mt_base32_code2[ base32 = base32 ]-decimals optional ).
 
       data(bin5) = conv numc5( dec_to_bin( decimals ) ).
-
-      data: mix_bin       type string,
-            longitude_bin type string,
-            latitude_bin  type string.
 
       mix_bin = mix_bin && bin5.
 
@@ -374,6 +375,15 @@ CLASS ZCL_GEOHASH IMPLEMENTATION.
   method dec_to_bin.
 
     "ignore negative number
+    if i_dec < 0.
+      return.
+    endif.
+
+    if i_dec = 0.
+      r_bin = c_zero.
+      return.
+    endif.
+
     data(temp) = 0.
     data(dec) = i_dec.
 
@@ -407,11 +417,9 @@ CLASS ZCL_GEOHASH IMPLEMENTATION.
       hash_length = length.
     endif.
 
-    data(loop_times) = hash_length * 5 / 2 + 1.
+    data(loop_times) = ( hash_length * 5 + 1 ) div 2.
 
-    data: longitude_bin type string,
-          latitude_bin  type string,
-          mix_bin       type string.
+    data mix_bin type string.
 
     data(longitude_left)  = c_longitude_min.
     data(longitude_right) = c_longitude_max.
@@ -538,6 +546,10 @@ CLASS ZCL_GEOHASH IMPLEMENTATION.
     ).
 
 
+    if row_index <= 0 or col_index <= 0.
+      return.
+    endif.
+
     data(row_result) = calc_index( index = row_index offset = direction-row max_index = row_number ).
     data(col_result) = calc_index( index = col_index offset = direction-col max_index = col_number ).
 
@@ -598,7 +610,12 @@ CLASS ZCL_GEOHASH IMPLEMENTATION.
 
     data(hash_length) = strlen( geohash_internal ).
 
+    data: result type ty_neighbor_code_result,
+          suffix type string.
+
     loop at direction_index_table assigning field-symbol(<direction>).
+
+      clear: suffix, result.
 
       data(hash_index) = hash_length.
 
@@ -607,8 +624,6 @@ CLASS ZCL_GEOHASH IMPLEMENTATION.
         hash_index = hash_index - 1.
 
         data(hash_code) = geohash_internal+hash_index(1).
-
-        data: result type ty_neighbor_code_result.
 
         data(direction) = cond #(
           when result-out_of_bounds = abap_true then result-direction
@@ -629,8 +644,6 @@ CLASS ZCL_GEOHASH IMPLEMENTATION.
           ).
         endif.
 
-        data: suffix type string.
-
         suffix = suffix && result-code.
 
         if result-out_of_bounds = abap_false.
@@ -639,11 +652,14 @@ CLASS ZCL_GEOHASH IMPLEMENTATION.
 
       enddo.
 
+      if result-out_of_bounds = abap_true
+         and result-direction-row <> 0.
+        continue.
+      endif.
+
       data(neighbor) = geohash_internal(hash_index) && reverse( suffix ).
 
       neighbors = value #( base neighbors ( hash = neighbor ) ).
-
-      clear: suffix, result.
 
     endloop.
 

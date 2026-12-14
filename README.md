@@ -1,5 +1,5 @@
 # geohash-abap
-Geohash utitlies in ABAP
+Geohash utilities in ABAP
 
 ABAP Version: 740 or higher
 
