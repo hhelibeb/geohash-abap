@@ -36,5 +36,4 @@ Default value of length is 8.
 - [x] Get neighbors.
 - [x] Unit testing.
 - [x] Hash validation.
-- [ ] Class split.
 
